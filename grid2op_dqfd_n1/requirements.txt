@@ -1,0 +1,5 @@
+grid2op==1.12.6
+lightsim2grid
+torch
+numpy
+scipy
