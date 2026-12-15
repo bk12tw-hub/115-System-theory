@@ -53,7 +53,7 @@ def ep_score(r, ref, marginal):
 def main():
     os.makedirs(REF, exist_ok=True)
     if sys.argv[1] == "ref":
-        sp = json.load(open(os.environ.get("B36_SPLIT", os.path.expanduser("~/b36/group/splits/bus36-MO-v0.json"))))
+        sp = json.load(open(os.environ.get("B36_SPLIT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bus36-MO-v0.json"))))
         with Pool(int(sys.argv[2])) as p:
             p.map(one, sp["test"], chunksize=1)
         return

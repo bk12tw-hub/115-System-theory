@@ -1,4 +1,6 @@
-results/
+results/*.jsonl
+results/rl/demos.npz
+results/rl/*/ckpt.pt*
 smoke/
 logs/
 __pycache__/

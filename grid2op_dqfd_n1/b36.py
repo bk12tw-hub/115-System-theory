@@ -31,8 +31,8 @@ from multiprocessing import Pool
 warnings.filterwarnings("ignore")
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "results/b36")
-SPLIT = os.environ.get("B36_SPLIT", os.path.expanduser("~/b36/group/splits/bus36-MO-v0.json"))
-ACTFILE = os.environ.get("B36_ACTIONS", os.path.expanduser("~/b36/data/bus36_asprin208_rl.npy"))
+SPLIT = os.environ.get("B36_SPLIT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bus36-MO-v0.json"))
+ACTFILE = os.environ.get("B36_ACTIONS", os.path.join(HERE, "data", "bus36_asprin208_rl.npy"))
 FB_RHO = 1.0
 ENV = A = None
 

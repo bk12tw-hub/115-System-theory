@@ -83,7 +83,7 @@ sys.path.insert(0, REPRO)
 import b36  # noqa: E402  (make_env, reco_and_revert_actions, feat, Net, mlp)
 
 OUT = os.path.join(HERE, "results")
-SPLIT = os.environ.get("B36_SPLIT", os.path.expanduser("~/b36/group/splits/bus36-MO-v0.json"))
+SPLIT = os.environ.get("B36_SPLIT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bus36-MO-v0.json"))
 ENV = A = ATT = RD = BIG = RD2 = None
 RDG = RAMP = None
 CFG = {}

@@ -65,38 +65,57 @@
 | `dqfd.py` | 收集示範資料與訓練 DQfD |
 | `score36.py` | 依 L2RPN 2020 公式計算官方分數 |
 
-## 執行方式
+## 快速開始：直接用我們訓練好的模型
 
-需求：Linux、Python 3.10+，套件見 `requirements.txt`。所有指令都在這個資料夾下執行。
+模型權重、動作檔與切分檔都已經放在 repo 裡，clone 下來就能跑，不需要設定任何路徑。
 
 ```bash
-pip install -r requirements.txt
-export B36_SPLIT=/path/to/splits/bus36-MO-v0.json        # 組員 repo 的切分檔
-export B36_ACTIONS=/path/to/bus36_asprin208_rl.npy        # 209 個拓撲動作（見下方「資料」）
+git clone https://github.com/bk12tw-hub/115-System-theory.git
+cd 115-System-theory/grid2op_dqfd_n1
+pip install -r requirements.txt          # Linux，Python 3.10；第一次執行時 grid2op 會自動下載 bus36 環境資料
 export OMP_NUM_THREADS=1
-N=8                                                       # worker 數
-
-# 1. 示範資料（再調度 expert 在 460 個 train 情境上）-> results/rl/demos.npz
-python dqfd.py demos $N
-# 2. 訓練 DQfD（可續跑）-> results/rl/dqfd_s0/snap_*.pt
-python dqfd.py train 0 $N 2000000
-# 3. 在 val 上挑 snapshot
+N=8                                      # 平行 worker 數，依機器調整
 E=saferec,recocand,redisp,rdopt
-for k in 0 500000 1000000 1500000 2000000; do python sweep.py rl=5:dqfd_s0/snap_$k.pt,$E val $N; done
-# 4. test：DQfD 與 DQfD + N-1
-python sweep.py rl=5:dqfd_s0/snap_1500000.pt,$E test $N
+
+# DQfD + N-1（最佳方法），test 58 個情境
 python sweep.py rl=5:dqfd_s0/snap_1500000.pt,n1p=0.70,$E test $N
-# 結果表
+# 只有 DQfD
+python sweep.py rl=5:dqfd_s0/snap_1500000.pt,$E test $N
+# 先試 3 個情境（結果寫到 smoke/）
+python sweep.py rl=5:dqfd_s0/snap_1500000.pt,n1p=0.70,$E test:3 3
+# 結果表（存活比例、95% CI、撐完比例）
 python sweep.py summary
 ```
 
-每個設定的結果寫在 `results/<設定名>_<val|test>.jsonl`，一個情境一行，可續跑。
+- 另外兩個 seed：`dqfd_s1/snap_2000000.pt`、`dqfd_s2/snap_1000000.pt`。
+- 每個設定的結果寫在 `results/<設定名>_<val|test>.jsonl`，一個情境一行，中斷後重跑會從沒跑完的情境接著跑。
+- 時間參考：DQfD 每步約 4 ms，DQfD + N-1 約 33 ms（單核）。一個撐完全程的情境（8,062 步）在 N-1 下約 4–5 分鐘。
+- **可重現性**：我們用 Meow 上的一份全新複本（不設任何環境變數）重跑了 4 個 test 情境，步數與模擬次數都和原始結果逐一相同。不同機器的 numpy／torch 版本可能讓潮流結果有 1e-8 級的差異，少數情境的步數會因此不同（見報告），平均存活比例不受影響。
 
-## 資料
+測試過的版本：Python 3.10.12、grid2op 1.12.6、lightsim2grid 1.3.1、numpy 2.2.6、scipy 1.15.3、torch 2.14.1（CPU）。
 
-- **切分檔**：組員 repo [jcjhang/system-theory](https://github.com/jcjhang/system-theory/tree/main/final) 的 `splits/bus36-MO-v0.json`。
-- **拓撲動作**：由 [Aspirin96/L2RPN_NIPS_2020_a_PPO_Solution](https://github.com/Aspirin96/L2RPN_NIPS_2020_a_PPO_Solution) 的 `submission/actions62.npy`、`actions146.npy` 取出 `change_bus` 部分，前面加上 do-nothing，存成 grid2op 動作向量（209 列）。
-- **模型權重**：三個 seed 的 val-best DQfD snapshot 之後補上。
+## 從頭訓練
+
+```bash
+# 1. 示範資料（再調度 expert 在 460 個 train 情境上）-> results/rl/demos.npz
+python dqfd.py demos $N
+# 2. 訓練 DQfD（可續跑）-> results/rl/dqfd_s<SEED>/snap_*.pt；注意會覆寫 repo 附的同名 snapshot
+python dqfd.py train 0 $N 2000000
+# 3. 在 val 上挑 snapshot，再只用選出的那個跑 test
+for k in 0 500000 1000000 1500000 2000000; do python sweep.py rl=5:dqfd_s0/snap_$k.pt,$E val $N; done
+```
+
+訓練一個 seed 到 200 萬次決策，用 8–10 個 worker 大約需要半天到一天。
+
+## repo 附的資料
+
+| 檔案 | 內容 | 來源 |
+|---|---|---|
+| `data/bus36-MO-v0.json` | 460／58／58 切分 | 組員 repo [jcjhang/system-theory](https://github.com/jcjhang/system-theory/tree/main/final) 的 `splits/bus36-MO-v0.json` |
+| `data/bus36_asprin208_rl.npy` | 209 個動作（do-nothing + 208 個 `change_bus`）的 grid2op 動作向量 | 由 [Aspirin96/L2RPN_NIPS_2020_a_PPO_Solution](https://github.com/Aspirin96/L2RPN_NIPS_2020_a_PPO_Solution) 的 `submission/actions62.npy`、`actions146.npy` 取出 `change_bus` 部分 |
+| `results/rl/dqfd_s{0,1,2}/snap_*.pt` | 三個 seed 在 val 上選出的 DQfD 權重（各約 3 MB） | 本專案訓練 |
+
+要換成別的檔案，可以用環境變數 `B36_SPLIT`、`B36_ACTIONS` 指定。
 
 ## 引用
 
